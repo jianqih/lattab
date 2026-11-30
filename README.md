@@ -9,8 +9,11 @@ The base package requires pandas. Model fitting uses the optional
 `econometrics` extra. The table exporter also accepts fitted statsmodels and
 linearmodels results directly.
 
-Tested result types include OLS, WLS, GLS, binary Logit, MNLogit, IV2SLS and
-PanelOLS. Pass a fitted statsmodels MNLogit result to `regression_table([result])`.
+Tested result types include OLS, WLS, GLS, binary Logit, Probit, MNLogit,
+GLM, IV2SLS and PanelOLS. GLM columns name the family in the estimator row,
+e.g. `GLM (Poisson)`; a requested statistic that the backend does not carry
+(such as Pseudo $R^2$ for GLM) prints blank. Pass a fitted statsmodels MNLogit
+result to `regression_table([result])`.
 Each non-reference category gets a column. The Outcome row names the comparison
 and its reference category. When combining models, supply one `model_names`
 entry and one cell in each `extra_rows` row per input model. Model-level entries
@@ -45,6 +48,8 @@ from lattab import to_latex, regression_table
 # DataFrame -> table
 to_latex(df, caption="Summary statistics", label="tab:sum",
          style="booktabs", digits=3, rename={"old": "New"})
+# missing cells (NaN/None/pd.NA) print blank by default
+to_latex(df_with_gaps, na_rep="--")
 
 # Regression results -> table
 tex = regression_table(
@@ -154,11 +159,39 @@ tex = regression_table([binary_logit, multinomial_logit],
                        marginal_effects=True, inference="ci")
 ```
 
-Pass fitted statsmodels Logit or MNLogit results. Coefficients become sample-average
-derivatives of predicted probabilities, with standard errors or 95% intervals from
-`get_margeff(at="overall", method="dydx")`. A binary outcome has one event column.
-A multinomial outcome has a column per category, including the reference.
-Binary regressors use continuous derivatives under this convention.
+Pass fitted statsmodels Logit, Probit or MNLogit results. Coefficients become
+sample-average derivatives of predicted probabilities, with standard errors or
+95% intervals from `get_margeff(at="overall", method="dydx")`. A binary outcome
+has one event column. A multinomial outcome has a column per category, including
+the reference. Binary regressors use continuous derivatives under this convention.
+
+## Publication layout
+
+### Align numbers on the decimal point
+
+```python
+tex = regression_table([m1, m2, m3], siunitx=True)
+```
+
+`siunitx=True` typesets model columns as `S` columns so every coefficient,
+standard error and statistic aligns on the decimal marker. The column format
+is sized to the widest number actually displayed. Stars ride behind the
+coefficient; standard errors keep their parentheses and stay aligned with the
+coefficient above. The output requires `\usepackage{siunitx}` and begins with a
+comment reminding you of it.
+
+### Fit wide and long tables
+
+```python
+tex = regression_table([m1, m2, m3, m4, m5, m6], resize=True)   # shrink to \linewidth
+tex = regression_table(long_output, longtable=True)             # break across pages
+```
+
+`resize=True` wraps the tabular in `\resizebox{\linewidth}{!}{...}`
+(requires `\usepackage{graphicx}`). `longtable=True` emits a `longtable` that
+repeats the header on every page and carries the caption inside the
+environment (requires `\usepackage{longtable}`); the `table` float wrapper and
+`position` are ignored. The two options are mutually exclusive.
 
 ## Reproduce the five-column table
 
@@ -187,3 +220,9 @@ The column and fixed-effect layout follows Julia's RegressionTables.jl.
 python -m pip install -e ".[test]"
 python -m pytest tests/
 ```
+
+GitHub Actions runs the suite on Python 3.9 through 3.13.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

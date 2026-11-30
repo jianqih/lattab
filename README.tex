@@ -185,12 +185,27 @@ tex = regression_table(fits, inference="ci",
                        summary_stats=["Observations", "$R^2$"],
                        rename={"Observations": "Obs."})
 \end{lstlisting}
-For fitted statsmodels Logit or MNLogit results, use
+For fitted statsmodels Logit, Probit or MNLogit results, use
 \texttt{marginal\_effects=True} to report average derivatives of predicted
 probabilities. A multinomial table includes every category. The option
 \texttt{inference="ci"} prints 95\% intervals for the displayed effects.
 
 \subsection*{Include the exported tables}
+\subsection*{Publication layout}
+Set \texttt{siunitx=True} to typeset model columns as \texttt{S} columns so
+every coefficient, standard error and statistic aligns on the decimal
+marker. The column format is sized to the widest number displayed; stars
+ride behind the coefficient and standard errors keep their parentheses.
+Wide tables shrink to the line width with \texttt{resize=True}, which wraps
+the tabular in \texttt{\textbackslash resizebox}. Coefficient lists longer
+than one page use \texttt{longtable=True}, which repeats the header on every
+page and carries the caption inside the environment.
+\begin{lstlisting}[language=Python]
+tex = regression_table(models, siunitx=True)   # decimal alignment
+tex = regression_table(six_models, resize=True)  # fit \linewidth
+tex = regression_table(many_terms, longtable=True)  # page breaks
+\end{lstlisting}
+Each option adds a leading comment naming the required LaTeX package.
 Both exporters return a string. The original template reads tables from
 \texttt{Tables/}. This guide points the same command at \texttt{examples/}
 to load Table~\ref{tab:databases}.

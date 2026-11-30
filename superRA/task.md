@@ -14,7 +14,7 @@ The original OLS example draws 100 observations with NumPy seed 0. The statsmode
 
 ## Results
 
-All 60 tests passed. The suite covers the table exporters, fitted models, common observation selection, multinomial probability derivatives and absorbed IV inference. [Registered check](#step-test-lattab) · [Cross-database tests](../tests/test_econometrics.py) · [Input hashes](../repro-lock.json)
+All 77 tests passed. The suite covers the table exporters, fitted models, common observation selection, multinomial probability derivatives, absorbed IV inference, Probit and GLM tables, and the siunitx, resize and longtable layouts. [Registered check](#step-test-lattab) · [Cross-database tests](../tests/test_econometrics.py) · [Input hashes](../repro-lock.json)
 
 Three tests cover formatting used by both exporters.
 
@@ -24,7 +24,7 @@ Three tests cover formatting used by both exporters.
 | [Plain text](../tests/test_lattab.py#L17) | `escape` quotes percent signs, underscores, and dollar signs in the three examples. |
 | [Text mixed with math](../tests/test_lattab.py#L23) | `escape_mixed` preserves an inline delta expression and escapes underscores in surrounding or plain text. |
 
-The DataFrame tests cover tabular formatting, metadata, and renamed headers. The regression tests compare the exported cells with fitted results and compile an OLS–WLS comparison. [DataFrame tables](dataframe-tables/task.md) · [Regression tables](regression-tables/task.md)
+The DataFrame tests cover tabular formatting, metadata, and renamed headers. The regression tests compare the exported cells with fitted results and compile an OLS–WLS comparison. [DataFrame tables](dataframe-tables/task.md) · [Regression tables](regression-tables/task.md) · [Package hardening](package-hardening/task.md)
 
 ## Reproduction
 
