@@ -1,6 +1,6 @@
 ---
 title: "Regression tables"
-status: revise
+status: approved
 ---
 
 ## Objective
@@ -9,6 +9,12 @@ Verify that `regression_table` reports the coefficients, standard errors, signif
 
 ## Results
 
-The single-model case passed in the [clean-checkout test run](../task.md#step-test-lattab). It fits a statsmodels OLS regression on 100 observations generated with a fixed seed. It checks for `x` and `Intercept`, a number printed to three decimal places followed by a star, the substring `(0.` from a standard error, the row text `Observations & 100`, and at least two double horizontal rules. [OLS test and assertions](../../tests/test_lattab.py#L53)
+All 14 additional cases and the original OLS example passed. Nine fitted-model cases compare every printed coefficient, standard error, and R-squared value with statsmodels at five decimal places. They also check term names, star counts, and the number of observations. [Model fits](../../tests/test_regression_tables.py#L28) · [Cell comparisons](../../tests/test_regression_tables.py#L69) · [Original OLS test](../../tests/test_lattab.py#L53) · [Registered run](../task.md#step-test-lattab)
 
-The star assertion accepts any positive number of stars. With the default cutoffs, the formatter assigns `***` to every p-value below 0.10, including 0.08. The documented convention assigns one star at 0.08 and two at 0.03. Exact cutoff behavior and multi-model tables fall outside the test. [Star assertion](../../tests/test_lattab.py#L69) · [Cutoff logic](../../lattab/regression.py#L13) · [Documented convention](../../lattab/regression.py#L57)
+| Case | What the checks establish |
+| --- | --- |
+| Conventional OLS, HC3, and clustered standard errors | Each table uses the covariance estimate and p-values of its own fitted result. Both fit-time and post-fit HC3 retain the coefficient names. [Numeric checks](../../tests/test_regression_tables.py#L69) |
+| WLS, GLS, fixed effects with an interaction, no intercept, and NumPy OLS | Rows match the estimated terms and their values, including the names attached to an unlabeled NumPy result by statsmodels. [Model fits](../../tests/test_regression_tables.py#L28) |
+| Two specifications with different controls and estimation samples | A term absent from one model leaves a blank cell in that column. The table aligns the estimates, standard errors, 96 and 92 observations, and both R-squared values under their headings. A full OLS–WLS table compiles to PDF. [Column comparison](../../tests/test_regression_tables.py#L87) · [LaTeX compilation](../../tests/test_regression_tables.py#L147) |
+| Default and custom star cutoffs | Each cutoff strictly above the p-value contributes one star. Under the defaults, 0.08, 0.03, and 0.005 print one, two, and three stars respectively. Exact boundary values are tested. [Cutoff cases](../../tests/test_regression_tables.py#L107) |
+| Results with numeric labels and no model metadata | The exporter matches reordered standard errors and p-values to their coefficient labels and supplies a default model heading. [Labeled statistics](../../tests/test_regression_tables.py#L125) |

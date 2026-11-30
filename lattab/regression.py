@@ -11,10 +11,20 @@ from .styles import RuleStyle, get_style
 
 
 def _stars(p: float, thresholds: Sequence[float]) -> str:
-    for t, mark in zip(sorted(thresholds, reverse=True), ("***", "**", "*")):
-        if p < t:
-            return mark
-    return ""
+    return "*" * sum(p < threshold for threshold in thresholds)
+
+
+def _coefficient_statistics(result) -> pd.DataFrame:
+    """Align labeled statistics by term and array statistics by position."""
+    params = pd.Series(result.params)
+    if not isinstance(result.params, (pd.Series, Mapping)):
+        names = getattr(getattr(result, "model", None), "exog_names", None)
+        if names is not None and len(names) == len(params):
+            params.index = names
+    return pd.DataFrame(
+        {"coef": params, "se": result.bse, "pvalue": result.pvalues},
+        index=params.index,
+    ).rename(index=str)
 
 
 def _label(name) -> str:
@@ -57,6 +67,7 @@ def regression_table(
     stars : sequence of float
         Significance thresholds, ordered from largest to smallest
         (default ``(0.1, 0.05, 0.01)`` -> *, **, ***).
+        Each cutoff strictly above the p-value contributes one star.
     show_const : bool
         Include the intercept row.
     extra_rows : mapping, optional
@@ -67,47 +78,36 @@ def regression_table(
     rules = get_style(style)
     rename = rename or {}
     n_models = len(models)
+    if not n_models:
+        raise ValueError("models must contain at least one fitted result")
     model_names = list(model_names) if model_names is not None else [
-        getattr(m.model, "endog_names", None) or f"Model {i + 1}"
+        getattr(getattr(m, "model", None), "endog_names", None) or f"Model {i + 1}"
         for i, m in enumerate(models)
     ]
-
-    # Coerce ndarray results (models fitted on plain arrays) to named Series.
-    params_s = [pd.Series(m.params) for m in models]
-    bse_s = [pd.Series(m.bse) for m in models]
-    pval_s = [pd.Series(m.pvalues) for m in models]
+    if len(model_names) != n_models:
+        raise ValueError("model_names must contain one name per model")
 
     # Ordered coefficient list: union across models, intercept last.
-    names: list[str] = []
+    statistics = [_coefficient_statistics(m) for m in models]
+    names = list(dict.fromkeys(name for frame in statistics for name in frame.index))
     const_names = {"Intercept", "const", "Constant"}
-    for s in params_s:
-        for k in s.index:
-            k = str(k)
-            if k not in names:
-                names.append(k)
     coef_names = [k for k in names if k not in const_names]
     const = [k for k in names if k in const_names]
 
-    def cell(s, b, p_s, key, top: bool) -> str:
-        if key not in s.index:
+    def cell(frame, key, top: bool) -> str:
+        if key not in frame.index:
             return ""
-        coef = float(s[key])
-        se = float(b[key])
-        p = float(p_s[key])
         if top:
+            coef = float(frame.at[key, "coef"])
+            p = float(frame.at[key, "pvalue"])
             return f"{coef:.{digits}f}{_stars(p, stars)}"
+        se = float(frame.at[key, "se"])
         return f"({se:.{digits}f})"
 
     lines: list[str] = []
     lines.append(r"\begin{tabular}{l" + "c" * n_models + "}")
     lines.append(rules.top)
-    if len(model_names) > 1:
-        header = " & ".join(model_names)
-        lines.append(
-            r"\multicolumn{" + str(n_models) + "}{c}{" + header + r"} \\"
-        )
-    else:
-        lines.append(f" & {model_names[0]} \\\\")
+    lines.append(" & " + " & ".join(_label(name) for name in model_names) + r" \\")
     lines.append(rules.mid)
 
     def row(label_key, top: bool) -> None:
@@ -115,8 +115,7 @@ def regression_table(
         # Label appears only on the coefficient line; the SE line stays blank
         # so coef and (se) stack within the same column.
         name = "" if not top else _label(rename.get(key, key))
-        cells = [cell(s, b, p_s, label_key, top)
-                 for s, b, p_s in zip(params_s, bse_s, pval_s)]
+        cells = [cell(frame, key, top) for frame in statistics]
         lines.append(f"{name} & " + " & ".join(cells) + r" \\")
 
     for k in coef_names:
