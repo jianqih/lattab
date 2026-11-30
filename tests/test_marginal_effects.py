@@ -61,5 +61,5 @@ def test_average_marginal_effects(pandas_input, n_outcomes):
 def test_reject_average_marginal_effects_for_ols():
     design = sm.add_constant(np.arange(6))
     ols = sm.OLS(np.array([1, 1, 2, 2, 3, 5]), design).fit()
-    with pytest.raises(ValueError, match="Logit or MNLogit"):
+    with pytest.raises(ValueError, match="Logit, Probit or MNLogit"):
         regression_table([ols], marginal_effects=True)

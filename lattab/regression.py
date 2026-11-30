@@ -67,6 +67,8 @@ def _column(fitted) -> _Column:
     outcome_names = getattr(dependent, "cols", None) or getattr(dependent, "vars", [])
     outcome = getattr(model, "endog_names", None) or next(iter(outcome_names), "")
     estimator = type(model).__name__ if model is not None else ""
+    if estimator == "GLM" and getattr(model, "family", None) is not None:
+        estimator = f"GLM ({type(model.family).__name__})"
     if hasattr(fitted, "std_errors"):
         estimator = getattr(fitted, "method", None) or estimator
     effects = None
@@ -108,11 +110,11 @@ def _model_columns(fitted) -> list[_Column]:
 
 def _marginal_effect_columns(fitted) -> list[_Column]:
     """Summarize probability derivatives averaged over the estimation sample."""
-    from statsmodels.discrete.discrete_model import Logit, MNLogit
+    from statsmodels.discrete.discrete_model import Logit, MNLogit, Probit
 
     model = getattr(fitted, "model", None)
-    if not isinstance(model, (Logit, MNLogit)):
-        raise ValueError("marginal_effects requires fitted statsmodels Logit or MNLogit results")
+    if not isinstance(model, (Logit, MNLogit, Probit)):
+        raise ValueError("marginal_effects requires fitted statsmodels Logit, Probit or MNLogit results")
 
     margins = fitted.get_margeff(at="overall", method="dydx")
     # Statsmodels excludes constant columns from the derivative vector.
@@ -263,10 +265,11 @@ def regression_table(
     inference : {"se", "ci"}
         Show standard errors in parentheses or native 95% intervals in brackets.
     marginal_effects : bool
-        For statsmodels Logit and MNLogit, report average derivatives of
+        For statsmodels Logit, Probit and MNLogit, report average derivatives of
         predicted probabilities from get_margeff(at="overall", method="dydx").
         Statsmodels treats binary regressors as continuous for these derivatives.
-        Binary Logit reports the event probability; MNLogit includes every category.
+        Binary Logit and Probit report the event probability; MNLogit includes
+        every category.
     column_groups : sequence of str, optional
         One group label per input model. Adjacent equal labels share a header.
     control_groups : mapping, optional
