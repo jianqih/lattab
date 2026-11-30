@@ -1,5 +1,7 @@
 """Rule styles controlling how horizontal lines are drawn in tables."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 
