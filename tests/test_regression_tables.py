@@ -143,9 +143,28 @@ def test_model_columns_require_one_heading_each(fits):
         regression_table([fits["OLS"], fits["WLS"]], model_names=["OLS"])
 
 
+def test_regression_double_outer(fits):
+    models = [fits["OLS"], fits["WLS"]]
+    default = regression_table(models, full=False)
+    tex = regression_table(models, style="double-outer", full=False)
+    assert [line.strip() for line in default.splitlines() if line.strip().startswith(r"\hline")] == [
+        r"\hline\hline",
+    ] * 4
+    assert [line.strip() for line in tex.splitlines() if line.strip().startswith(r"\hline")] == [
+        r"\hline\hline", r"\hline", r"\hline", r"\hline\hline",
+    ]
+    assert table_rows(tex) == table_rows(default)
+
+
 @pytest.mark.skipif(shutil.which("pdflatex") is None, reason="pdflatex is unavailable")
-def test_two_model_table_compiles(fits, tmp_path):
-    tex = regression_table([fits["OLS"], fits["WLS"]], model_names=["OLS", "WLS"])
+@pytest.mark.parametrize("style", [None, "double-outer"])
+def test_two_model_table_compiles(fits, tmp_path, style):
+    tex = regression_table(
+        [fits["OLS"], fits["WLS"]], model_names=["OLS", "WLS"], style=style,
+        extra_rows={"Sample & cost": ["R&D_1 (50%)", "$25"], "Cutoff": [r"$\alpha$ & 5%", ""]},
+    )
+    assert r"Sample \& cost & R\&D\_1 (50\%) & \$25" in tex
+    assert r"Cutoff & $\alpha$ \& 5\% & " in tex
     source = tmp_path / "table.tex"
     source.write_text(
         "\\documentclass{article}\n\\begin{document}\n" + tex + "\n\\end{document}\n",

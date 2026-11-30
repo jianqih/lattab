@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class RuleStyle:
-    """Horizontal rule commands for the top, below header, and bottom lines."""
+    """Horizontal rule commands for the top, interior, and bottom lines."""
 
     name: str
     top: str
@@ -19,11 +19,12 @@ class RuleStyle:
 BOOKTABS = RuleStyle("booktabs", r"\toprule", r"\midrule", r"\bottomrule")
 # Double horizontal rules, as used in many econ journals (AER-style templates).
 HHLINE = RuleStyle("hline-hline", r"\hline\hline", r"\hline\hline", r"\hline\hline")
+DOUBLE_OUTER = RuleStyle("double-outer", HHLINE.top, r"\hline", HHLINE.bottom)
 SINGLE = RuleStyle("hline", r"\hline", r"\hline", r"\hline")
 GRID = RuleStyle("grid", r"\hline", r"\hline", r"\hline")
 
 _STYLES: dict[str, RuleStyle] = {
-    s.name: s for s in (BOOKTABS, HHLINE, SINGLE, GRID)
+    s.name: s for s in (BOOKTABS, HHLINE, DOUBLE_OUTER, SINGLE, GRID)
 }
 
 

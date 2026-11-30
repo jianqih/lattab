@@ -2,13 +2,14 @@ import re
 
 import pandas as pd
 
-from lattab import BOOKTABS, HHLINE, RuleStyle, get_style, to_latex
+from lattab import BOOKTABS, DOUBLE_OUTER, HHLINE, RuleStyle, get_style, to_latex
 from lattab.core import escape
 
 
 def test_styles_resolve():
     assert get_style(None).name == "hline-hline"
     assert get_style("booktabs") is BOOKTABS
+    assert get_style("double-outer") is DOUBLE_OUTER
     assert get_style(HHLINE).top == r"\hline\hline"
     custom = RuleStyle("mine", "\\A", "\\B", "\\C")
     assert get_style(custom).mid == "\\B"
@@ -35,6 +36,14 @@ def test_dataframe_hline_hline():
     assert "1.000 & 0.123" in out
 
 
+def test_dataframe_double_outer():
+    df = pd.DataFrame({"A": [1]})
+    out = to_latex(df, style="double-outer", full=False)
+    assert out.splitlines()[1:-1] == [
+        r"\hline\hline", r"A \\", r"\hline", r"1 \\", r"\hline\hline",
+    ]
+
+
 def test_booktabs_and_caption():
     df = pd.DataFrame({"x": [1.0]})
     out = to_latex(df, style="booktabs", caption="C", label="tab:x",
@@ -49,6 +58,9 @@ def test_math_and_rename():
     out = to_latex(df, rename={"d_y": r"$\Delta y$"}, full=False)
     assert r"$\Delta y$" in out  # math header not escaped
 
+    summary = df.agg(["count", "mean"])
+    named = to_latex(summary, index=True, rename={"count": "Obs."}, full=False)
+    assert "Obs. &" in named and "mean &" in named
 
 def test_regression_table():
     import numpy as np

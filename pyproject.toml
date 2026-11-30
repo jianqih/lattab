@@ -11,7 +11,8 @@ dependencies = ["pandas"]
 
 [project.optional-dependencies]
 statsmodels = ["statsmodels"]
-test = ["pytest", "statsmodels"]
+econometrics = ["linearmodels>=6.1"]
+test = ["pytest", "statsmodels", "linearmodels>=6.1"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["lattab"]

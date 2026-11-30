@@ -1,0 +1,214 @@
+% Based on latex-template/paper/working-paper-template.tex (e755944).
+% Build from the repository root with latexmk -pdf README.tex.
+\PassOptionsToPackage{dvipsnames}{xcolor}
+\documentclass[12pt]{article}
+\usepackage{mathpazo,amsmath,amssymb,microtype,titling,graphicx,booktabs,caption}
+\usepackage[margin=2.75cm]{geometry}
+\usepackage{xcolor}
+\definecolor{navyblue}{RGB}{0, 0, 128}
+\definecolor{darkred}{RGB}{128, 0, 0}
+\renewcommand{\baselinestretch}{1.15}
+\renewcommand{\arraystretch}{1}
+\setlength\droptitle{-2.5cm}
+\setlength{\parskip}{0.15cm}
+\usepackage[colorlinks,linkcolor=navyblue,citecolor=navyblue,urlcolor=darkred]{hyperref}
+\urlstyle{rm}
+\captionsetup[table]{labelfont={color=black}}
+\captionsetup[table]{position=top,skip=4pt}
+\hypersetup{pdftitle={Regression Tables in Python with lattab},pdfsubject={Python package guide}}
+
+% The template's table command points to this project's generated examples.
+\newcommand*\includetables[1]{\input{examples/#1.tex}}
+
+\usepackage{listings,upquote}
+\lstset{
+  basicstyle=\linespread{1}\small\ttfamily, keywordstyle=\bfseries, showstringspaces=false,
+  upquote=true, columns=fullflexible, keepspaces=true, breaklines=true,
+  xleftmargin=1em, aboveskip=0.5\baselineskip, belowskip=0.5\baselineskip
+}
+
+\title{\textbf{Regression Tables in Python with \texttt{lattab}}}
+\author{\href{https://github.com/jianqih/lattab}{github.com/jianqih/lattab}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+\noindent \texttt{lattab} turns pandas DataFrames and fitted regressions into
+\LaTeX{} tables. This guide shows how to export summary statistics, compare
+conventional and robust standard errors, and combine models from different
+datasets in a single table. The working example estimates five wage and
+investment regressions from the Card, Mroz and Grunfeld datasets.
+Table~\ref{tab:databases} reports each model's instruments, fixed effects
+and estimation sample.
+\end{abstract}
+
+\clearpage
+\section{Installation and DataFrame tables}
+Install from the repository root. The base package requires pandas.
+The test extra includes the regression dependencies. The PDF compilation
+test runs when \texttt{pdflatex} is available.
+\begin{lstlisting}
+python -m pip install -e .                 # DataFrame tables
+python -m pip install -e ".[statsmodels]"  # include statsmodels
+python -m pip install -e ".[econometrics]" # fit OLS, IV and fixed effects
+python -m pip install -e ".[test]"         # run the full suite
+python -m pytest tests/
+\end{lstlisting}
+
+\subsection*{Summary statistics}
+The example uses eight simulated changes in the unemployment rate (UR) and
+the federal funds rate (FFR), both in percentage points. The \texttt{index=True}
+option includes the statistic names in the first column.
+\begin{lstlisting}[language=Python]
+import pandas as pd
+from lattab import to_latex
+
+df = pd.DataFrame({
+    "d_ur":       [0.12, 0.03, 0.10, 0.02, 0.04, -0.03, 0.05, -0.01],
+    "d_fedfunds": [-0.50, -0.25, 0.00, 0.25, -0.25, 0.50, 0.25, 0.50],
+})
+labels = {"d_ur": r"$\Delta$ UR", "d_fedfunds": r"$\Delta$ FFR"}
+summary = df.agg(["count", "mean", "std"]).rename_axis("Statistic")
+summary_tex = to_latex(
+    summary, index=True, rename={**labels, "count": "Obs."},
+    digits=3, style="booktabs",
+    caption="Summary statistics (percentage points)", label="tab:sum",
+)
+\end{lstlisting}
+
+\begin{table}[h!]
+    \centering
+    \caption{Summary statistics (percentage points)}
+    \label{tab:sum}
+    \begin{tabular}{lrr}
+\toprule
+Statistic & $\Delta$ UR & $\Delta$ FFR \\
+\midrule
+Obs. & 8.000 & 8.000 \\
+mean & 0.040 & 0.062 \\
+std & 0.051 & 0.372 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{Regression tables}
+Fit OLS to the same simulated data. Table~\ref{tab:reg} shows conventional
+and HC3 standard errors in parentheses under the corresponding coefficient.
+\begin{lstlisting}[language=Python]
+import statsmodels.formula.api as smf
+from lattab import regression_table
+
+ols = smf.ols("d_ur ~ d_fedfunds", data=df).fit()
+hc3 = ols.get_robustcov_results(cov_type="HC3")
+reg_tex = regression_table(
+    [ols, hc3], model_names=["OLS", "OLS (HC3)"],
+    rename=labels, style="double-outer", digits=3,
+    caption="Change in the unemployment rate", label="tab:reg",
+    notes=r"* $p<0.10$, ** $p<0.05$, *** $p<0.01$.",
+)
+\end{lstlisting}
+
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\begin{table}[h!]
+    \centering
+    \caption{Change in the unemployment rate}
+    \label{tab:reg}
+    \begin{tabular}{lcc}
+    \hline\hline
+     & OLS & OLS (HC3) \\
+    \hline
+    $\Delta$ FFR & -0.103** & -0.103** \\
+     & (0.036) & (0.037) \\
+    Intercept & 0.046** & 0.046** \\
+     & (0.013) & (0.015) \\
+    \hline
+    Observations & 8 & 8 \\
+    $R^2$ & 0.573 & 0.573 \\
+    \hline\hline
+    \end{tabular}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: * $p<0.10$, ** $p<0.05$, *** $p<0.01$.}
+    \end{flushleft}
+\end{table}
+\endgroup
+
+Column headers, labels and notes accept inline math. For example,
+\verb|r"$\Delta$ FFR"| prints as $\Delta$ FFR. The \texttt{digits}
+argument sets the number of decimal places.
+
+Table~\ref{tab:reg} uses \texttt{double-outer}: double rules at the top
+and bottom, single rules inside. The default \texttt{hline-hline} uses
+double rules throughout.
+Table~\ref{tab:sum} uses \texttt{booktabs}, which requires
+\verb|\usepackage{booktabs}| in the preamble. Choose \texttt{hline} or
+\texttt{grid} for single rules, or pass a custom
+\texttt{RuleStyle(name, top, mid, bottom)}.
+
+\clearpage
+\section{Fitting and exporting models for a working paper}
+\subsection*{Instrumental variables and fixed effects}
+The third column of Table~\ref{tab:databases} instruments schooling with
+residence near a four-year college. It includes separate fixed effects for
+metropolitan and Southern residence in 1966.
+
+\begin{lstlisting}[language=Python]
+from linearmodels.datasets import card
+from lattab import fit_regression, regression_table
+
+wages = card.load()
+iv_fe = fit_regression(
+    wages, "lwage", ["exper", "expersq"], endogenous="educ",
+    instruments="nearc4", fixed_effects=["smsa66", "south66"],
+)
+\end{lstlisting}
+Pass the fits to \texttt{regression\_table} in column order. Use
+\texttt{keep} to select and order the slopes. OLS absorbs additive fixed
+effects. IV includes the corresponding indicators in both stages.
+
+\subsection*{Include the exported tables}
+Both exporters return a string. The original template reads tables from
+\texttt{Tables/}. This guide points the same command at \texttt{examples/}
+to load Table~\ref{tab:databases}.
+\begin{lstlisting}[language=Python]
+from pathlib import Path
+
+tables = Path("Tables")
+tables.mkdir(exist_ok=True)
+(tables / "summary.tex").write_text(summary_tex, encoding="utf-8")
+(tables / "regression.tex").write_text(reg_tex, encoding="utf-8")
+\end{lstlisting}
+In the manuscript, insert the tables by name.
+\begin{lstlisting}
+\includetables{summary}
+\includetables{regression}
+\end{lstlisting}
+For a manuscript that supplies its own \texttt{table} environment, pass
+\texttt{full=False} to export only the \texttt{tabular}.
+
+\clearpage
+\section{Five models across three databases}
+The three Card columns compare OLS, two-stage least squares (2SLS), and
+2SLS with location effects on the same 3,010 wage records. Mroz contributes
+428 observed log wages from 753 records. Grunfeld contributes 11 firms
+observed annually from 1935 through 1954. A $\checkmark$ marks each included fixed effect.
+
+\begingroup
+% The coefficient and standard-error lines share a row pair in the wide table.
+\renewcommand{\arraystretch}{0.95}
+\AddToHookNext{env/tabular/begin}{\footnotesize}
+\setlength{\tabcolsep}{3pt}
+\includetables{multiple_databases}
+\endgroup
+
+Run the example from the repository root to read the three SQLite databases
+and regenerate Table~\ref{tab:databases}. The
+\texttt{show\_first\_stage} option adds the joint test of the excluded
+instruments and their partial $R^2$. The robust test uses a $\chi^2$ distribution.
+\begin{lstlisting}
+python -m examples.multiple_databases > comparison.tex
+\end{lstlisting}
+\end{document}
