@@ -1,6 +1,6 @@
 ---
 title: "LaTeX tables for DataFrames and regressions"
-status: approved
+status: revise
 depends_on: []
 ---
 

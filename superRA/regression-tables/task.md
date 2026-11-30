@@ -1,11 +1,11 @@
 ---
 title: "Regression tables"
-status: approved
+status: revise
 ---
 
 ## Objective
 
-Record what the single-model test establishes about `regression_table`, including how much of the documented significance-star convention it checks. [Exporter and options](../../lattab/regression.py#L25)
+Verify that `regression_table` reports the coefficients, standard errors, significance levels, observation counts, and R-squared values supplied by fitted statsmodels models. Cover formula and NumPy inputs, alternative covariance estimators, weighted least squares, and side-by-side specifications. Correct confirmed export errors and check that a two-model table compiles in LaTeX. [Exporter](../../lattab/regression.py)
 
 ## Results
 
