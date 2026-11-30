@@ -1,0 +1,6 @@
+{
+  "steps": {
+    "test-lattab": {"built_on": {"platform": "Darwin arm64"}, "deps": {"lattab/__init__.py": "9fc4642a5266c7ae1fa7076c5ffcf3e97c0ebf9935c04bd3a91b5a7a1385ff52", "lattab/core.py": "35c6e92a7aee2c9b6ea0dce9ab15f57a1fd4cdb994f6f5a0cbfbebe8f795e33d", "lattab/regression.py": "86d693334848fd603bb4a139d6065066ac6d5527ae1215780e72cb9195d7fe51", "lattab/styles.py": "daeeae03d8886e0673a65b1121d29f658f6e4fd721f0c917591d5a50f87c2464", "pyproject.toml": "855d650c16f5ca390a6fd6ab0a0ebd15d35f9a586b814c68790ca17976b4572d", "tests/test_lattab.py": "89fb94eb4f8c247645322e3e1463405e8f347f008685c1fc2d17ed3a8f79bc9c"}, "outs": {".superra-repro/stamps/test-lattab.stamp": "96b7520846827373e45d83495017ab15ec456a088c96fb9b8d4e38af417d6e7c"}, "sizes": {".superra-repro/stamps/test-lattab.stamp": 130, "lattab/__init__.py": 677, "lattab/core.py": 4926, "lattab/regression.py": 5276, "lattab/styles.py": 1274, "pyproject.toml": 417, "tests/test_lattab.py": 2213}, "spec": "8f396fe6433f3b350b2d6674e47109e2de499ccd26c2ecc5a0b742d6bdd13c46:f1dc7c338a9516465a581205d8e8d23f1e13261531988bb07eb8be86590c9079"}
+  },
+  "version": 2
+}

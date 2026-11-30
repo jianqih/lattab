@@ -112,7 +112,9 @@ def regression_table(
 
     def row(label_key, top: bool) -> None:
         key = str(label_key)
-        name = _label(rename.get(key, key))
+        # Label appears only on the coefficient line; the SE line stays blank
+        # so coef and (se) stack within the same column.
+        name = "" if not top else _label(rename.get(key, key))
         cells = [cell(s, b, p_s, label_key, top)
                  for s, b, p_s in zip(params_s, bse_s, pval_s)]
         lines.append(f"{name} & " + " & ".join(cells) + r" \\")
