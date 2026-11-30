@@ -200,6 +200,39 @@ repeats the header on every page and carries the caption inside the
 environment (requires `\usepackage{longtable}`); the `table` float wrapper and
 `position` are ignored. The two options are mutually exclusive.
 
+## How lattab compares
+
+LaTeX regression tables are a solved problem in R: `esttab` and
+`fixest::etable` are the econometrics standards, `stargazer` and `texreg`
+cover many model families, and `modelsummary` renders through many backends.
+In Julia, `RegressionTables.jl` — whose column layout this package follows —
+plays the same role. lattab exists because the Python options are thin:
+`statsmodels`' built-in `summary_col` prints side-by-side estimates with
+minimal formatting, the Python `stargazer` port covers the statsmodels linear
+family and linearmodels results, and `pyfixest`'s `etable` summarizes its own
+fixest-style estimates as a DataFrame. None of them typesets decimal
+alignment, average marginal effects, or a native column per MNLogit outcome.
+
+| | `summary_col` | `stargazer` (Py) | `pyfixest.etable` | `lattab` |
+| --- | :---: | :---: | :---: | :---: |
+| statsmodels results side by side | ✓ | ✓ | — | ✓ |
+| Logit / Probit / MNLogit / GLM columns | ◐ | ◐ | ◐ (Poisson) | ✓ |
+| linearmodels IV2SLS / PanelOLS | — | ✓ | — | ✓ |
+| Own high-dimensional FE estimation | — | — | ✓ | ✓ |
+| One column per MNLogit outcome | — | — | — | ✓ |
+| Average marginal effects (Logit/Probit/MNLogit) | — | — | — | ✓ |
+| siunitx decimal alignment | — | — | — | ✓ |
+| Booktabs-style rule presets | — | — | ◐ | ✓ |
+| One common sample across columns | — | — | — | ✓ |
+| `longtable` / `resizebox` handling | — | — | — | ✓ |
+| HTML output | — | ✓ | — | — |
+
+◐ means partial coverage or via workarounds. The honest trade is the last
+row: lattab writes LaTeX only, in exchange for depth where econometrics
+actually prints — decimal-aligned coefficient columns, fixed-effect rows,
+clustered-standard-error display, absorbed-FE IV via pyhdfe, and one common
+sample across specifications.
+
 ## Reproduce the five-column table
 
 The example creates three separate temporary SQLite databases from datasets
