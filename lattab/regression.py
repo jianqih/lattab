@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from itertools import groupby
 from typing import Any, Mapping, Sequence
@@ -170,6 +171,46 @@ _STAT_ATTRIBUTES = {
     "Within $R^2$": ("rsquared_within", "absorbed_rsquared"),
 }
 
+# A cell that siunitx can parse as a plain number passes through unwrapped;
+# any other S-column cell is braced so siunitx treats it as text.
+_S_NUMBER = re.compile(r"-?\d+(\.\d+)?$")
+
+
+def _siunitx_column_spec(columns, selected, digits: int, first_stage: bool) -> str:
+    """One S-column specification sized to every number the table displays."""
+    values: list[float] = []
+    for col in columns:
+        for kind in ("coef", "se", "lower", "upper"):
+            if kind in col.statistics:
+                numbers = pd.to_numeric(col.statistics[kind], errors="coerce").dropna()
+                values.extend(float(v) for v in numbers)
+        for name in selected:
+            if name == "Clusters":
+                continue
+            for attr in _STAT_ATTRIBUTES[name]:
+                if col.fitted and attr in ("rsquared_inclusive", "rsquared_within"):
+                    value = getattr(col.fitted, attr)
+                else:
+                    value = getattr(col.result, attr, None)
+                if value is not None:
+                    values.append(float(value))
+                    break
+        if first_stage and col.endogenous:
+            diagnostics = (
+                col.fitted.first_stage_diagnostics if col.fitted
+                else col.result.first_stage.diagnostics
+            )
+            if diagnostics is not None:
+                for column in ("f.stat", "partial.rsquared"):
+                    numbers = pd.to_numeric(diagnostics[column], errors="coerce").dropna()
+                    values.extend(float(v) for v in numbers)
+    width = max((len(f"{abs(v):.0f}") for v in values), default=1)
+    return (
+        f"S[table-format=-{max(width, 1)}.{digits},"
+        " input-symbols={(,)},"
+        " table-space-text-post=3em]"
+    )
+
 
 def regression_table(
     models: Sequence,
@@ -196,6 +237,9 @@ def regression_table(
     show_model_info: bool | None = None,
     show_first_stage: bool = False,
     fe_style: str = "yes_no",
+    siunitx: bool = False,
+    resize: bool = False,
+    longtable: bool = False,
 ) -> str:
     """Render one or more fitted models as a LaTeX regression table.
 
@@ -255,6 +299,20 @@ def regression_table(
     show_first_stage : bool
         Include the joint excluded-instrument statistic with its reference
         distribution and partial R-squared for each endogenous regressor.
+    siunitx : bool
+        Typeset coefficient columns as siunitx ``S`` columns so numbers align
+        on the decimal marker. Coefficient stars ride in braces behind each
+        number, standard errors keep their parentheses, and every other cell
+        is braced as text. The output requires ``\\usepackage{siunitx}`` and
+        prints a reminder comment as its first line.
+    resize : bool
+        Wrap the tabular in ``\\resizebox{\\linewidth}{!}`` so wide tables fit
+        the text block. Requires ``\\usepackage{graphicx}``.
+    longtable : bool
+        Render a ``longtable`` that repeats its header on every page instead
+        of a floating ``table`` environment; ``full`` and ``position`` are
+        ignored, and the caption sits inside the longtable. Requires
+        ``\\usepackage{longtable}``.
     full, position, caption, label, notes
         See :func:`lattab.core.to_latex`.
     """
@@ -269,6 +327,8 @@ def regression_table(
         raise ValueError("stat_digits must contain nonnegative integers")
     if fe_style not in ("yes_no", "checkmark"):
         raise ValueError("fe_style must be yes_no or checkmark")
+    if resize and longtable:
+        raise ValueError("longtable cannot be wrapped in a resizebox; resize a tabular instead")
     included, absent = (r"$\checkmark$", "") if fe_style == "checkmark" else ("Yes", "No")
     rules = get_style(style)
     rename = rename or {}
@@ -316,30 +376,40 @@ def regression_table(
             return ""
         if top:
             coef = float(frame.at[key, "coef"])
-            p = float(frame.at[key, "pvalue"])
-            return f"{coef:.{digits}f}{_stars(p, stars)}"
+            mark = _stars(float(frame.at[key, "pvalue"]), stars)
+            if siunitx and mark:
+                return f"{coef:.{digits}f}{{{mark}}}"
+            return f"{coef:.{digits}f}{mark}"
         if inference == "ci":
-            return f"[{frame.at[key, 'lower']:.{digits}f}, {frame.at[key, 'upper']:.{digits}f}]"
+            interval = f"[{frame.at[key, 'lower']:.{digits}f}, {frame.at[key, 'upper']:.{digits}f}]"
+            return f"{{{interval}}}" if siunitx else interval
         se = float(frame.at[key, "se"])
         return f"({se:.{digits}f})"
 
     lines: list[str] = []
-    lines.append(r"\begin{tabular}{l" + "c" * len(columns) + "}")
-    lines.append(rules.top)
+    lines.append(rules.top)  # the \begin{tabular} line is prepended before rendering
 
-    def table_row(label: str, values: Sequence[str]) -> None:
-        lines.append(f"{_label(label)} & " + " & ".join(values) + r" \\")
+    def table_row(label: str, values: Sequence[str], numeric: bool = False) -> None:
+        cells = []
+        for value in values:
+            if siunitx and not numeric and value and not _S_NUMBER.match(value):
+                value = f"{{{value}}}"
+            cells.append(value)
+        lines.append(f"{_label(label)} & " + " & ".join(cells) + r" \\")
 
     def header_cell(name, width):
         label = _label(name)
-        return rf"\multicolumn{{{width}}}{{c}}{{{label}}}" if width > 1 else label
+        if width > 1:
+            return rf"\multicolumn{{{width}}}{{c}}{{{label}}}"
+        return f"{{{label}}}" if siunitx else label
 
+    header_start = len(lines)
     if column_groups is not None:
         if isinstance(column_groups, str) or len(column_groups) != n_models:
             raise ValueError("column_groups must contain one label per model")
         spans = groupby(column_groups[i] for i in owners)
-        table_row("", [header_cell(name, sum(1 for _ in run)) for name, run in spans])
-    table_row("", [header_cell(name, len(group)) for name, group in zip(model_names, groups)])
+        table_row("", [header_cell(name, sum(1 for _ in run)) for name, run in spans], numeric=True)
+    table_row("", [header_cell(name, len(group)) for name, group in zip(model_names, groups)], numeric=True)
 
     if show_model_info:
         table_row(rename.get("Dependent variable", "Dep. var."), [display(col.dependent) for col in columns])
@@ -354,11 +424,12 @@ def regression_table(
             for col in columns
         ])
     lines.append(rules.mid)
+    header_end = len(lines)
 
     for key in terms:
         if show_const or key not in const_names:
-            table_row(rename.get(key, key), [cell(frame, key, True) for frame in statistics])
-            table_row("", [cell(frame, key, False) for frame in statistics])
+            table_row(rename.get(key, key), [cell(frame, key, True) for frame in statistics], numeric=True)
+            table_row("", [cell(frame, key, False) for frame in statistics], numeric=True)
     lines.append(rules.mid)
 
     for label_text, members in (control_groups or {}).items():
@@ -442,13 +513,50 @@ def regression_table(
                 raise ValueError(f"extra row {lab!r} must contain one cell per model")
             table_row(lab, [_label(values[i]) for i in owners])
     lines.append(rules.bottom)
+
+    if siunitx:
+        spec = "l" + _siunitx_column_spec(columns, selected, digits, show_first_stage) * len(columns)
+    else:
+        spec = "l" + "c" * len(columns)
+    requirements = [
+        f"% Requires: \\usepackage{{{package}}}"
+        for package, needed in (("siunitx", siunitx), ("longtable", longtable)) if needed
+    ]
+
+    if longtable:
+        head = lines[header_start:header_end]
+        out = [f"\\begin{{longtable}}{{{spec}}}"]
+        if caption:
+            entry = f"\\caption{{{escape(caption)}}}"
+            if label:
+                entry += f"\\label{{{label}}}"
+            out.append(entry + " \\\\")
+        out.append(rules.top)
+        out += head
+        out.append(r"\endfirsthead")
+        out.append(rules.top)
+        out += head
+        out.append(r"\endhead")
+        out += lines[header_end:]
+        out.append(r"\end{longtable}")
+        if notes:
+            out.append(
+                "\\begin{flushleft}\n"
+                "\\footnotesize{\\emph{Notes}: " + escape_mixed(notes) + "}\n"
+                "\\end{flushleft}"
+            )
+        return "\n".join(requirements + out)
+
+    lines.insert(0, r"\begin{tabular}{" + spec + "}")
     lines.append(r"\end{tabular}")
 
     body = "\n    ".join(lines)
+    if resize:
+        body = "\\resizebox{\\linewidth}{!}{%\n    " + body + "\n    }"
     if not full:
-        return body
+        return "\n".join(requirements + [body])
 
-    out = [f"\\begin{{table}}[{position}]", r"    \centering"]
+    out = requirements + [f"\\begin{{table}}[{position}]", r"    \centering"]
     if caption:
         out.append(f"    \\caption{{{escape(caption)}}}")
     if label:
