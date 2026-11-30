@@ -6,15 +6,15 @@ depends_on: []
 
 ## Objective
 
-Document how `lattab` exports DataFrames and fitted models to LaTeX. Identify the shared formatting rules and tie each claim about test coverage to an assertion in the existing suite. [Public API](../lattab/__init__.py) · [Usage examples](../README.md)
+Document how `lattab` fits OLS and IV models and exports DataFrames and regression comparisons to LaTeX. Tie the reported coefficients, inference and formatting to executable tests. [Public API](../lattab/__init__.py) · [Usage examples](../README.md)
 
 ## Details
 
-The suite uses in-memory DataFrames and generates the OLS sample with NumPy seed 0. Its file inputs are the test module, the imported package modules, and the package metadata. The test environment requires pandas, NumPy, statsmodels, and pytest. [Test fixtures](../tests/test_lattab.py#L31) · [Package dependencies](../pyproject.toml#L10)
+The original OLS example draws 100 observations with NumPy seed 0. The statsmodels regression comparisons use 96 observations in 12 groups with seed 37. The cross-database tests also estimate models on Card, Mroz and Grunfeld data, read from separate local SQLite files. The datasets ship with the test dependencies. The two-model LaTeX compilation test runs when `pdflatex` is on the path. [Original example](../tests/test_lattab.py#L53) · [Regression fixtures](../tests/test_regression_tables.py#L17) · [Three-database example](../examples/multiple_databases.py) · [Package dependencies](../pyproject.toml)
 
 ## Results
 
-All seven tests passed in a clean checkout of commit `fafc2f7` with Python 3.12.6, pytest 9.1.1, pandas 2.3.1, NumPy 2.0.2, and statsmodels 0.14.6. superRA reran the suite from the six listed inputs and reported the check fresh. A second run in the project checkout produced an identical verification record. [Registered check](#step-test-lattab) · [Input hashes](../repro-lock.json)
+All 60 tests passed. The suite covers the table exporters, fitted models, common observation selection, multinomial probability derivatives and absorbed IV inference. [Registered check](#step-test-lattab) · [Cross-database tests](../tests/test_econometrics.py) · [Input hashes](../repro-lock.json)
 
 Three tests cover formatting used by both exporters.
 
@@ -24,7 +24,7 @@ Three tests cover formatting used by both exporters.
 | [Plain text](../tests/test_lattab.py#L17) | `escape` quotes percent signs, underscores, and dollar signs in the three examples. |
 | [Text mixed with math](../tests/test_lattab.py#L23) | `escape_mixed` preserves an inline delta expression and escapes underscores in surrounding or plain text. |
 
-The exporter-specific assertions are recorded under [DataFrame tables](dataframe-tables/task.md) and [regression tables](regression-tables/task.md). The suite inspects LaTeX strings. Compiling a document falls outside its coverage.
+The DataFrame tests cover tabular formatting, metadata, and renamed headers. The regression tests compare the exported cells with fitted results and compile an OLS–WLS comparison. [DataFrame tables](dataframe-tables/task.md) · [Regression tables](regression-tables/task.md)
 
 ## Reproduction
 
@@ -32,12 +32,21 @@ The exporter-specific assertions are recorded under [DataFrame tables](dataframe
 steps:
   - name: test-lattab
     kind: check
-    cmd: PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 pytest -q -p no:cacheprovider tests/test_lattab.py
+    cmd: PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 pytest -q -ra -p no:cacheprovider tests/
     deps:
+      - tests/test_marginal_effects.py
+      - tests/test_absorbed_iv.py
+      - tests/test_common_sample.py
+      - lattab/samples.py
       - tests/test_lattab.py
+      - tests/test_regression_tables.py
+      - tests/test_econometrics.py
+      - examples/multiple_databases.py
+      - examples/multiple_databases.tex
       - lattab/__init__.py
       - lattab/core.py
       - lattab/styles.py
       - lattab/regression.py
+      - lattab/estimation.py
       - pyproject.toml
 ```

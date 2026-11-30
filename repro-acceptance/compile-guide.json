@@ -1,0 +1,18 @@
+{
+  "basis": "reviewed",
+  "boundary_inputs": [],
+  "id": "03b60c09e75a679b5fb5b0c4c5fd257144a493f2bab3f121c741d8f4355f2d80",
+  "lock": "8f8a58687936e940b538dad38c9101d436e4b12e0cb3b785bd3bd2efd2a0e7d6",
+  "reason": "Recompiled the guide twice and verified identical normalized PDF bytes and unchanged page renders using the installed project cleaner.",
+  "reviews": {},
+  "state": {
+    "deps": {
+      "README.tex": "78b8188b2ee6e3c3c8b319794f97dfa06ee7325e5bac63ab426a6a0e5a71dacd",
+      "compile-guide::spec": "100e2814e24b9bd38d8c02e8cfa3fe4665ee77fd7667440a427c04158f4788d6:9dca9156fef5197324f16f739d82e13940bbdf57568f65d4a0f5e4e44f0205be",
+      "examples/multiple_databases.tex": "4a3959c6eeabfdf2912a23aea68bb0bd3e126e83084f01c2085ff3425186119b"
+    },
+    "products": {
+      "README.pdf": "b79bce4907cade91334c39db01e83128e82094724fef665f4abc2f2929652067"
+    }
+  }
+}

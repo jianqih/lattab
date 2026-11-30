@@ -1,0 +1,37 @@
+\begin{table}[h!]
+    \centering
+    \caption{Wage and investment regressions across three databases}
+    \label{tab:databases}
+    \begin{tabular}{lccccc}
+    \toprule
+     & \multicolumn{3}{c}{Card} & Mroz & Grunfeld \\
+     & (1) & (2) & (3) & (4) & (5) \\
+    Dep. var. & Log wage & Log wage & Log wage & Log wage & Investment \\
+    Est. & OLS & 2SLS & 2SLS & 2SLS & OLS \\
+    \midrule
+    Schooling & 0.093*** & 0.259*** & 0.141** & 0.061* &  \\
+     & (0.004) & (0.034) & (0.061) & (0.033) &  \\
+    Firm value &  &  &  &  & 0.117*** \\
+     &  &  &  &  & (0.010) \\
+    Capital &  &  &  &  & 0.351*** \\
+     &  &  &  &  & (0.043) \\
+    \midrule
+    Experience controls & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ &  \\
+    Metro (1966) FE &  &  & $\checkmark$ &  &  \\
+    South (1966) FE &  &  & $\checkmark$ &  &  \\
+    Firm FE &  &  &  &  & $\checkmark$ \\
+    Year FE &  &  &  &  & $\checkmark$ \\
+    Endogenous &  & Schooling & Schooling & Schooling &  \\
+    Excluded instruments &  & nearc4 & nearc4 & motheduc, fatheduc &  \\
+    SE type & robust & robust & robust & robust & clustered \\
+    Clusters (groups) &  &  &  &  & Firm (11) \\
+    First stage (Schooling) &  & $\chi^2(1)=59.070$ & $\chi^2(1)=11.469$ & $\chi^2(2)=100.224$ &  \\
+    Partial $R^2$ (Schooling) &  & 0.019 & 0.004 & 0.208 &  \\
+    Obs. & 3010 & 3010 & 3010 & 428 & 220 \\
+    $R^2$ & 0.196 & -0.376 & 0.179 & 0.136 & 0.953 \\
+    \bottomrule
+    \end{tabular}
+    \begin{flushleft}
+    \footnotesize{\emph{Notes}: The wage regressions control for experience and its square. In Card, nearc4 indicates residence near a four-year college in 1966. In Mroz, motheduc and fatheduc are parents' schooling. Grunfeld uses firm-clustered standard errors. * $p<0.10$, ** $p<0.05$, *** $p<0.01$.}
+    \end{flushleft}
+\end{table}

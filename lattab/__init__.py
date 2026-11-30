@@ -7,13 +7,17 @@ Quick start::
     to_latex(df, caption="Summary statistics", label="tab:summary",
              style="hline-hline")
 
-    regression_table([m1, m2], caption="Main results", label="tab:reg")
+    regression_table([m1, m2], caption="Main results", label="tab:reg",
+                     style="double-outer")
 """
 
 from .core import escape, to_latex
+from .estimation import FittedRegression, fit_regression
 from .regression import regression_table
+from .samples import fit_regressions
 from .styles import (
     BOOKTABS,
+    DOUBLE_OUTER,
     GRID,
     HHLINE,
     SINGLE,
@@ -23,11 +27,15 @@ from .styles import (
 
 __all__ = [
     "to_latex",
+    "fit_regression",
+    "fit_regressions",
+    "FittedRegression",
     "regression_table",
     "escape",
     "RuleStyle",
     "get_style",
     "BOOKTABS",
+    "DOUBLE_OUTER",
     "HHLINE",
     "SINGLE",
     "GRID",

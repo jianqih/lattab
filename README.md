@@ -1,21 +1,38 @@
 # lattab
 
-Convert DataFrames and regression results to LaTeX tables in multiple formats.
+Fit OLS and instrumental-variable regressions with fixed effects, and export
+DataFrames or fitted models to LaTeX.
 
-Self-contained Python package (runtime dependency: `pandas` only; statsmodels
-is optional and needed for regression tables).
+[User guide (PDF)](README.pdf) · [LaTeX source](README.tex)
+
+The base package requires pandas. Model fitting uses the optional
+`econometrics` extra. The table exporter also accepts fitted statsmodels and
+linearmodels results directly.
+
+Tested result types include OLS, WLS, GLS, binary Logit, MNLogit, IV2SLS and
+PanelOLS. Pass a fitted statsmodels MNLogit result to `regression_table([result])`.
+Each non-reference category gets a column. The Outcome row names the comparison
+and its reference category. When combining models, supply one `model_names`
+entry and one cell in each `extra_rows` row per input model. Model-level entries
+and summary statistics repeat across that model's outcome columns. Custom rows accept
+plain text such as `R&D` and inline LaTeX math between dollar signs.
 
 ## Installation
 
 ```bash
-pip install -e ~/Dropbox/Codes/lattab   # editable install
+python -m pip install -e .                 # table exporters
+python -m pip install -e ".[econometrics]" # include regression fitting
 ```
 
 ## Styles
 
+For general-purpose regression tables, use `style="double-outer"`.
+Both exporters accept the same styles. The default is `"hline-hline"`.
+
 | name | rules |
 |---|---|
-| `"hline-hline"` (default) | `\hline\hline` everywhere (AER-style templates) |
+| `"double-outer"` | `\hline\hline` at the top and bottom; single `\hline` inside |
+| `"hline-hline"` (default) | `\hline\hline` at every separator |
 | `"booktabs"` | `\toprule` / `\midrule` / `\bottomrule` |
 | `"hline"` | single `\hline` |
 | custom | pass your own `RuleStyle(name, top, mid, bottom)` |
@@ -35,7 +52,7 @@ tex = regression_table(
     model_names=[r"$\Delta$ UR", "Model 2"],
     caption="Main results",
     label="tab:reg",
-    style="hline-hline",
+    style="double-outer",
     rename={"d_fedfunds": r"$\Delta$ FFR"},
     notes=r"Standard errors in parentheses. *** $p<0.01$.",
 )
@@ -44,8 +61,129 @@ tex = regression_table(
 Inline math in labels, headers, and notes is preserved automatically: text
 inside `$...$` spans is passed through verbatim, everything else is escaped.
 
+## Compare OLS, IV and fixed effects
+
+This example estimates three specifications on the same Card wage observations.
+The two IV columns instrument years of schooling with proximity to a four-year
+college. The last column adds separate effects for metropolitan and Southern
+residence in 1966.
+
+```python
+from linearmodels.datasets import card
+from lattab import fit_regression, regression_table
+
+wages = card.load()
+controls = ["exper", "expersq"]
+iv = dict(endogenous="educ", instruments="nearc4")
+ols = fit_regression(wages, "lwage", ["educ", *controls])
+tsls = fit_regression(wages, "lwage", controls, **iv)
+tsls_fe = fit_regression(wages, "lwage", controls, fixed_effects=["smsa66", "south66"], **iv)
+
+tex = regression_table(
+    [ols, tsls, tsls_fe], model_names=["OLS", "IV", "IV with FE"],
+    keep=["educ"], rename={"educ": "Schooling"}, show_first_stage=True,
+)
+```
+
+Each fit uses observations complete for its own specification, including its
+cluster variables. The default is HC0. Pass `clusters="firm"` or
+`clusters=["firm", "year"]` for one- or two-way clustering. OLS absorbs the
+fixed effects. IV uses explicit indicators by default. For many effect levels,
+set `absorb_iv=True` to residualize the outcome, controls, endogenous variables
+and instruments together before 2SLS. The absorbed fit reports slopes and keeps
+singletons. Its native result uses within-transformed data. The table reports
+full and within R-squared separately. Use `fit.first_stage_diagnostics` for
+FE-adjusted diagnostics. With unadjusted covariance and three or more varying
+effects, the first-stage test reports an asymptotic Wald chi-square. The native result, including IV first-stage
+regressions, is available as `tsls.result`.
+
+To compare specifications on the same observations, pass their column names
+to `fit_regressions` on a single DataFrame:
+
+```python
+from lattab import fit_regressions
+
+specs = [
+    dict(dependent="lwage", exog=["educ", "exper", "expersq"]),
+    dict(dependent="lwage", exog=["exper", "expersq"],
+         endogenous="educ", instruments="nearc4"),
+]
+ols, iv = fit_regressions(wages, specs, common_sample=True)
+```
+
+The common sample keeps rows complete for every specification, including its
+instruments, fixed effects and cluster identifiers. The default uses each
+model's own complete observations.
+
+Detailed tables label the outcome and estimator rows `Dep. var.` and `Est.`.
+Override them with `rename={"Dependent variable": "Outcome", "Estimator": "Method"}`.
+Use `rename={"Observations": "Obs.", "$R^2$": "R-sq."}` for regression
+summary rows. For a DataFrame summary, use
+`to_latex(df.describe(), index=True, rename={"count": "Obs."})`.
+
+Choose the summary rows in display order, rename them, and set their precision independently of the coefficients. For example:
+
+```python
+tex = regression_table(
+    [ols, tsls, tsls_fe], inference="ci",
+    summary_stats=["Observations", "Clusters", "Within $R^2$", "$R^2$"],
+    rename={"Observations": "Obs."}, stat_digits={"$R^2$": 2},
+)
+```
+
+The default `inference="se"` prints standard errors in parentheses. `"ci"` prints the fitted backend's 95% intervals in brackets. Use `summary_stats=[]` to omit the summary block. A requested statistic is blank where unavailable. `"Clusters"` reports counts recorded by `fit_regression`, in the order of its cluster dimensions. `"Within $R^2$"` uses PanelOLS's entity-within measure or AbsorbingLS's measure after removing all absorbed effects. `"$R^2$"` includes effects when the backend supplies an inclusive measure. `"Pseudo $R^2$"` uses the fitted result's pseudo R-squared.
+
+Pass one label per fitted model with `column_groups=["Card", "Card", "Mroz"]` to group adjacent columns. MNLogit model headings span their outcome comparisons automatically. Use `control_groups={"Experience controls": ["exper", "expersq"]}` to summarize fitted terms, including terms hidden by `keep`. A partially included group prints `Partial`; full and absent groups follow `fe_style`.
+
+Tables align coefficients by name and leave absent estimates blank. The fixed
+effect rows name each dimension. Use `fe_style="checkmark"` for a tick on
+included effects and a blank elsewhere, or `fe_style="yes_no"` for the default
+text labels. The checkmark requires `\usepackage{amssymb}` in the paper preamble. `show_first_stage=True` adds the partial
+R-squared and joint test of the excluded instruments for each endogenous
+variable. The table prints the fitted test's reference distribution, including
+the robust Wald chi-square. [First-stage diagnostics](https://bashtage.github.io/linearmodels/iv/iv/linearmodels.iv.results.FirstStageResults.diagnostics.html)
+
+The model R-squared includes fixed effects. In the Card IV column it is
+negative because the structural residual sum of squares exceeds the centered
+total sum of squares.
+
+### Report average marginal effects
+
+```python
+tex = regression_table([binary_logit, multinomial_logit],
+                       marginal_effects=True, inference="ci")
+```
+
+Pass fitted statsmodels Logit or MNLogit results. Coefficients become sample-average
+derivatives of predicted probabilities, with standard errors or 95% intervals from
+`get_margeff(at="overall", method="dydx")`. A binary outcome has one event column.
+A multinomial outcome has a column per category, including the reference.
+Binary regressors use continuous derivatives under this convention.
+
+## Reproduce the five-column table
+
+The example creates three separate temporary SQLite databases from datasets
+included with the Python packages, reads each sample with SQL, and fits the
+five columns below. It runs offline after installation. The wage models include
+experience and its square. The Grunfeld columns of the source data measure
+investment, firm value and capital at 1947 prices.
+
+| Database | Specifications | Estimation sample |
+| --- | --- | ---: |
+| Card | OLS, IV, IV with two location effects | 3,010 per column |
+| Mroz | IV with mother's and father's schooling as excluded instruments | 428 observed log wages among 753 records |
+| Grunfeld | Firm and year effects, standard errors clustered by firm | 220 firm-years, 11 firms |
+
+```bash
+python -m examples.multiple_databases > comparison.tex
+```
+
+The column and fixed-effect layout follows Julia's RegressionTables.jl.
+[Example script](examples/multiple_databases.py) · [Generated LaTeX table](examples/multiple_databases.tex) · [Dataset examples](https://bashtage.github.io/linearmodels/iv/examples/basic-examples.html) · [Grunfeld data](https://www.statsmodels.org/stable/datasets/generated/grunfeld.html) · [RegressionTables.jl](https://github.com/jmboehm/RegressionTables.jl)
+
 ## Tests
 
 ```bash
-cd ~/Dropbox/Codes/lattab && python -m pytest tests/
+python -m pip install -e ".[test]"
+python -m pytest tests/
 ```

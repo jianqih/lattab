@@ -35,7 +35,7 @@ def escape_mixed(text: str) -> str:
     through untouched, surrounding text is escaped.
     """
     parts = _MATH_SPAN.split(text)
-    return "".join(p if p.startswith("$") else escape(p) for p in parts if p != "")
+    return "".join(p if i % 2 else escape(p) for i, p in enumerate(parts))
 
 
 def _is_math(cell: str) -> bool:
@@ -83,15 +83,16 @@ def to_latex(
     notes : str, optional
         Footnotes rendered under the table in \\footnotesize.
     style : str or RuleStyle, optional
-        One of ``"booktabs"``, ``"hline-hline"``, ``"hline"``, ``"grid"``
-        (or a custom :class:`~lattab.styles.RuleStyle`).
+        One of ``"booktabs"``, ``"hline-hline"``, ``"double-outer"``,
+        ``"hline"``, ``"grid"`` (or a custom :class:`~lattab.styles.RuleStyle`).
+        ``"double-outer"`` uses double top and bottom rules and single interior rules.
         Default is ``"hline-hline"`` (double horizontal rules).
     digits : int
         Number of decimals for float cells.
     index : bool
         Include the DataFrame index as the first column.
     rename : mapping, optional
-        Rename columns (and index name) in the header.
+        Rename column headers, the index name, and displayed index labels.
     align : str, optional
         Column specification, e.g. ``"lcc"``. Default is first column ``l``,
         the rest ``r``.
@@ -124,7 +125,7 @@ def to_latex(
     for idx, row in df.iterrows():
         cells = []
         if index:
-            idx_cell = str(idx) if not isinstance(idx, str) else idx
+            idx_cell = rename.get(str(idx), str(idx))
             cells.append(idx_cell if _is_math(idx_cell) else escape(idx_cell))
         for v in row:
             cell = _fmt_value(v, digits)
