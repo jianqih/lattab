@@ -62,6 +62,29 @@ def test_math_and_rename():
     named = to_latex(summary, index=True, rename={"count": "Obs."}, full=False)
     assert "Obs. &" in named and "mean &" in named
 
+def test_missing_values_render_blank_and_na_rep():
+    df = pd.DataFrame({"A": [1.0, float("nan")], "B": [None, 2.0],
+                       "C": [pd.NA, "text"]})
+    out = to_latex(df, full=False)
+    assert "nan" not in out and "None" not in out
+    assert re.search(r"1\.000 &\s*&\s*\\\\", out)  # two blank cells
+    assert re.search(r"&\s*2\.000 & text", out)
+
+    dashed = to_latex(df, na_rep="--", full=False)
+    assert "1.000 & -- & --" in dashed
+    assert "-- & 2.000 & text" in dashed
+
+
+def test_index_missing_labels_use_na_rep():
+    df = pd.DataFrame({"A": [1.0, 2.0]}, index=["a", None])
+    out = to_latex(df, index=True, full=False)
+    assert "None" not in out
+    assert re.search(r"&\s*2\.000", out)  # blank index label cell
+
+    dashed = to_latex(df, index=True, na_rep="n/a", full=False)
+    assert "n/a & 2.000" in dashed
+
+
 def test_regression_table():
     import numpy as np
     import statsmodels.formula.api as smf

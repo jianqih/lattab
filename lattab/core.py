@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Mapping
 
+import pandas as pd
+
 from .styles import RuleStyle, get_style
 
 
@@ -43,8 +45,13 @@ def _is_math(cell: str) -> bool:
     return s.startswith("$") and s.endswith("$") and len(s) > 1
 
 
-def _fmt_value(value, digits: int) -> str:
-    if isinstance(value, (int,)) and not isinstance(value, bool):
+def _fmt_value(value, digits: int, na_rep: str) -> str:
+    try:
+        if pd.isna(value):
+            return na_rep
+    except (TypeError, ValueError):  # array-like cells render as text
+        pass
+    if isinstance(value, int) and not isinstance(value, bool):
         return str(value)
     if isinstance(value, float):
         return f"{value:.{digits}f}"
@@ -70,6 +77,7 @@ def to_latex(
     align: str | None = None,
     full: bool = True,
     position: str = "h!",
+    na_rep: str = "",
 ) -> str:
     """Convert a DataFrame to a LaTeX table string.
 
@@ -78,6 +86,9 @@ def to_latex(
     df : pandas.DataFrame
         Data to render. String cells are escaped automatically; cells wrapped
         in ``$...$`` are passed through verbatim so you can use math mode.
+    na_rep : str
+        Replacement for missing cells (NaN, None, pd.NA), empty by default.
+        The replacement is escaped like other plain-text cells.
     caption, label : str, optional
         Table caption and \\label (only used when ``full=True``).
     notes : str, optional
@@ -114,7 +125,14 @@ def to_latex(
 
     colspec = _column_alignment(df, align, index)
     lines: list[str] = []
-    ind_name = rename.get(str(df.index.name), str(df.index.name)) if index else None
+    if index:
+        try:
+            name_missing = bool(pd.isna(df.index.name))
+        except (TypeError, ValueError):
+            name_missing = False
+        ind_name = None if name_missing else rename.get(str(df.index.name), str(df.index.name))
+    else:
+        ind_name = None
 
     lines.append(r"\begin{tabular}{" + colspec + "}")
     lines.append(rules.top)
@@ -122,13 +140,22 @@ def to_latex(
         head = ([escape(ind_name) if ind_name and not _is_math(ind_name) else (ind_name or "")] if index else []) + headers
         lines.append(" & ".join(head) + r" \\")
         lines.append(rules.mid)
-    for idx, row in df.iterrows():
+    # itertuples is the fast path; duplicated column names fall back to iterrows.
+    if df.columns.duplicated().any():
+        rows = (tuple(row) for row in df.iterrows())
+    else:
+        rows = df.itertuples(index=False, name=None)
+    for idx, values in zip(df.index, rows):
         cells = []
         if index:
-            idx_cell = rename.get(str(idx), str(idx))
+            try:
+                missing = bool(pd.isna(idx))
+            except (TypeError, ValueError):
+                missing = False
+            idx_cell = na_rep if missing else rename.get(str(idx), str(idx))
             cells.append(idx_cell if _is_math(idx_cell) else escape(idx_cell))
-        for v in row:
-            cell = _fmt_value(v, digits)
+        for v in values:
+            cell = _fmt_value(v, digits, na_rep)
             cells.append(cell if _is_math(cell) or re.fullmatch(r"-?[\d.,]+", cell) else escape(cell))
         lines.append(" & ".join(cells) + r" \\")
     lines.append(rules.bottom)
