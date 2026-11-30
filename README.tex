@@ -46,14 +46,17 @@ and estimation sample.
 
 \clearpage
 \section{Installation and DataFrame tables}
-Install from the repository root. The base package requires pandas.
-The test extra includes the regression dependencies. The PDF compilation
-test runs when \texttt{pdflatex} is available.
+Install from PyPI with \texttt{pip install lattab}; the econometrics extra
+adds model fitting. The base package requires pandas. The test extra
+includes the regression dependencies. The PDF compilation test runs when
+\texttt{pdflatex} is available.
 \begin{lstlisting}
-python -m pip install -e .                 # DataFrame tables
-python -m pip install -e ".[statsmodels]"  # include statsmodels
-python -m pip install -e ".[econometrics]" # fit OLS, IV and fixed effects
-python -m pip install -e ".[test]"         # run the full suite
+python -m pip install lattab                    # DataFrame tables
+python -m pip install "lattab[statsmodels]"   # include statsmodels
+python -m pip install "lattab[econometrics]"  # fit OLS, IV and fixed effects
+
+# development install from a checkout
+python -m pip install -e ".[test]"
 python -m pytest tests/
 \end{lstlisting}
 

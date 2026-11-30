@@ -1,9 +1,12 @@
 # lattab
 
+[![PyPI version](https://img.shields.io/pypi/v/lattab.svg)](https://pypi.org/project/lattab/)
+[![Python versions](https://img.shields.io/pypi/pyversions/lattab.svg)](https://pypi.org/project/lattab/)
+
 Fit OLS and instrumental-variable regressions with fixed effects, and export
 DataFrames or fitted models to LaTeX.
 
-[User guide (PDF)](README.pdf) · [LaTeX source](README.tex)
+[PyPI](https://pypi.org/project/lattab/) · [User guide (PDF)](README.pdf) · [LaTeX source](README.tex)
 
 The base package requires pandas. Model fitting uses the optional
 `econometrics` extra. The table exporter also accepts fitted statsmodels and
@@ -23,8 +26,12 @@ plain text such as `R&D` and inline LaTeX math between dollar signs.
 ## Installation
 
 ```bash
-python -m pip install -e .                 # table exporters
-python -m pip install -e ".[econometrics]" # include regression fitting
+python -m pip install lattab                    # table exporters, from PyPI
+python -m pip install "lattab[econometrics]"   # include regression fitting
+
+# development install from a checkout
+python -m pip install -e ".[test]"
+python -m pytest tests/
 ```
 
 ## Styles
